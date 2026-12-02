@@ -2,6 +2,9 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  makeWrapper,
+  awdlTools ? null,
+  bleAdapter ? null,
   cmake,
   pkg-config,
   libev,
@@ -29,7 +32,7 @@ let
   # ../pins is the one place the upstream commits are set.
   pin = name: lib.head (builtins.match ".*\n${name}=([0-9a-f]+)\n.*" (builtins.readFile ../pins));
 
-  omdrop-awdl = fetchFromGitHub {
+  omdrop-awdl = if awdlTools != null then awdlTools else fetchFromGitHub {
     owner = "brentkearney";
     repo = "omdrop-awdl";
     rev = pin "OMDROP_AWDL_COMMIT";
@@ -93,6 +96,7 @@ stdenv.mkDerivation {
   nativeBuildInputs = [
     cmake
     pkg-config
+    makeWrapper
   ];
   buildInputs = [
     libev
@@ -119,6 +123,7 @@ stdenv.mkDerivation {
     install -m755 ${../userspace/omdrop-discoverable} $lib/omdrop-discoverable
     install -m644 ${../userspace/owl-profiles} $lib/owl-profiles
     patchShebangs $lib
+    ${lib.optionalString (bleAdapter != null) "wrapProgram \"$lib/ble-airdrop-adv.py\" --set-default OMDROP_BLE_ADAPTER ${lib.escapeShellArg bleAdapter}"}
     # pkexec clears the environment, so the helper sets its own PATH.
     sed -i '1a export PATH=${runtimePath} GI_TYPELIB_PATH=${glib.out}/lib/girepository-1.0' $lib/omdrop-discoverable
 
